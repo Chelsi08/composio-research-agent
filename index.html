@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Sarvam TTS</title>
+</head>
+<body>
+  <h2>Sarvam Voice Test</h2>
+  <p>Select an emotion or type your own text</p>
+
+  <select id="emotionSelect" onchange="setEmotion()">
+    <option value="">-- Pick an emotion --</option>
+    <option value="happy">Happy</option>
+    <option value="sad">Sad</option>
+    <option value="confused">Confused</option>
+    <option value="excited">Excited</option>
+    <option value="sorry">Apologetic</option>
+  </select>
+
+  <br/><br/>
+
+  <textarea id="textInput" rows="4" cols="50" placeholder="Type something..."></textarea>
+
+  <br/><br/>
+
+  <button onclick="speak()">Speak</button>
+
+  <p id="status">Ready</p>
+
+  <script>
+    const emotions = {
+      happy: "अरे वाह! यह तो कमाल हो गया! मैं बहुत खुश हूँ, सच में बहुत ज़्यादा खुश!",
+      sad: "ओह नहीं... मुझे सच में बहुत दुख हुआ। यह सुनकर दिल भारी हो गया।",
+      confused: "रुको रुको... यह क्या हो रहा है? मुझे कुछ समझ नहीं आ रहा, ज़रा फिर से बताओ।",
+      excited: "अरे यार! सच में? यह तो बहुत ज़बरदस्त है! मैं तो बहुत ज़्यादा उत्साहित हो गया!",
+      sorry: "उफ़! मुझसे बहुत बड़ी गलती हो गई। मैं सच में बहुत शर्मिंदा हूँ, माफ़ कर दो।",
+    };
+
+    function setEmotion() {
+      const val = document.getElementById("emotionSelect").value;
+      if (val) document.getElementById("textInput").value = emotions[val];
+    }
+
+    async function speak() {
+      const text = document.getElementById("textInput").value.trim();
+      if (!text) return;
+      document.getElementById("status").textContent = "Generating...";
+      try {
+        const res = await fetch("/speak", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        if (data.error) {
+          document.getElementById("status").textContent = "Error: " + JSON.stringify(data.error);
+          return;
+        }
+        if (!data.audio) {
+          document.getElementById("status").textContent = "No audio received";
+          return;
+        }
+        const binary = atob(data.audio);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const audioCtx = new AudioContext();
+        const buffer = await audioCtx.decodeAudioData(bytes.buffer);
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioCtx.destination);
+        source.start();
+        document.getElementById("status").textContent = "Speaking...";
+        source.onended = () => document.getElementById("status").textContent = "Done";
+      } catch (e) {
+        document.getElementById("status").textContent = "Error: " + e.message;
+      }
+    }
+  </script>
+</body>
+</html>
